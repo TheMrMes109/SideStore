@@ -73,14 +73,19 @@ struct ConnectionConfigView: View {
         ZStack {
             List {
                 Section {
-                    Toggle("Use Local VPN", isOn: $draftUseLocalVPN)
+                    Toggle("Use External VPN (WireGuard / AmneziaWG)", isOn: $draftUseLocalVPN)
+                    Text("Connect the VPN in the WireGuard or AmneziaVPN app before refreshing. SideStore does not import or control VPN profiles; the active tunnel must route traffic to the paired device.")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                } header: {
+                    Text("External VPN")
                 }
 
                 if draftUseLocalVPN {
-                    Section(header: Text("Auto Discovered from network")) {
+                    Section(header: Text("Auto-discovered through active tunnel")) {
                         Group {
-                            networkConfigRow(label: "Tunnel IP", text: Binding<String?>(get: { config.formattedTunnelIface }, set: { _ in }), editable: false)
-                            networkConfigRow(label: "Device IP", text: Binding<String?>(get: { config.formattedTunnelPeer }, set: { _ in }), editable: false)
+                            networkConfigRow(label: "VPN Interface IP", text: Binding<String?>(get: { config.formattedTunnelIface }, set: { _ in }), editable: false)
+                            networkConfigRow(label: "Detected Device IP", text: Binding<String?>(get: { config.formattedTunnelPeer }, set: { _ in }), editable: false)
                             if minimuxer.gateway.pairingFileType == .rppairing {
                                 networkConfigRow(label: "RemotePair Port", text: Binding<String?>(get: { String(remotePairingPortCache) }, set: { _ in }), editable: false)
                             }
@@ -119,11 +124,11 @@ struct ConnectionConfigView: View {
                             )
                         }
                     } header: {
-                        Text("User Configuration")
+                        Text("Manual Fallback")
                     } footer: {
                         HStack(alignment: .top, spacing: 0) {
                             Text("Note: ")
-                            Text("'Device IP' and 'RemotePair Port' are optional and if specified should match exactly as in the target VPN's config or Leave empty to prefer auto-discovery/default port \(String(AppConstants.Minimuxer.remotePairingPort)).")
+                            Text("'Device IP' and 'RemotePair Port' are optional only when automatic discovery cannot find the paired device. It must be reachable through the active WireGuard / AmneziaWG tunnel. Leave empty to prefer auto-discovery or the default port \(String(AppConstants.Minimuxer.remotePairingPort)).")
                         }
                     }
                 } else {
@@ -171,9 +176,9 @@ struct ConnectionConfigView: View {
                             isPort: true
                         )
                     } header: {
-                        Text("WireGuard Server Parameters")
+                        Text("EMProxy Relay Parameters")
                     } footer: {
-                        Text("Configures the local UDP loopback host and port bound by EMProxy.")
+                        Text("These settings configure the local EMProxy relay only. They do not configure, import, or modify your WireGuard / AmneziaWG VPN profile.")
                     }
                 }
             }
