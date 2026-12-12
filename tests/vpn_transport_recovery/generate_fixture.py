@@ -64,7 +64,7 @@ def network_path_readiness_fixture(producer, observer, manager):
     identity = declaration(manager, '    struct ConfigurationIdentity:')
     readiness = declaration(producer, '    private func readinessObservation(withNetworkCheck:')
     recheck = declaration(readiness, '        if let failure = await networkPathObservationFailure()')
-    return ('enum DeviceConnectionManager {\\n' + identity + '\\n}\\n' + 'enum NetworkPathObservation {\\n' + snapshot + '\\n}\\n' + r"""
+    return ('enum DeviceConnectionManager {\n' + identity + '\n}\n' + 'enum NetworkPathObservation {\n' + snapshot + '\n}\n' + r"""
 struct FixtureNetworkPathManager {
     let mode: DeviceConnectionMode
     func configurationIdentity() async -> DeviceConnectionManager.ConfigurationIdentity {
@@ -84,7 +84,7 @@ struct FixtureNetworkPathReadiness {
     func getConnectionMode() async -> DeviceConnectionMode { mode }
     func observe(decision: RefreshTransportDecision, withNetworkCheck: Bool = true,
                  owned: Bool = true, transientAllowed: Bool = true) async -> MinimuxerOwnedReadinessObservation {
-""" + branch + recheck + "\\n" + unavailable + r"""
+""" + branch + recheck + "\n" + unavailable + r"""
         // This boundary means the extracted network/interface guards passed,
         // not that native device initialization or any mutation was executed.
         return .init(result: .success(true))
