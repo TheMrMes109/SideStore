@@ -179,7 +179,7 @@ extension ColdVPNCases {
             } catch let error as MinimuxerError { check(error == expected, "fresh negative type retained") }
             check(count == 11 && time < 10, "eleven pending observations end without unproductive deadline sleep")
         }
-        // The latest observation wins. In particular a newly lost Wi-Fi path
+        // The latest observation wins. In particular a newly lost system network path
         // must not reuse an earlier VPN negative to authorize a handoff.
         var time = 0.0, count = 0
         do {
