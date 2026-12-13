@@ -294,7 +294,7 @@ struct ConnectionConfigView: View {
             let safeName = selectedURL.deletingPathExtension().lastPathComponent
                 .replacingOccurrences(of: "/", with: "-")
             let destinationURL = FileManager.default.temporaryDirectory
-                .appendingPathComponent("SideStore-\\(safeName)-\\(UUID().uuidString).conf")
+                .appendingPathComponent("SideStore-\(safeName)-\(UUID().uuidString).conf")
             do {
                 try FileManager.default.copyItem(at: selectedURL, to: destinationURL)
                 wireGuardShareFile = WireGuardShareFile(url: destinationURL)
@@ -464,6 +464,10 @@ private struct WireGuardConfigShareSheet: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
         let controller = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
+        if let popover = controller.popoverPresentationController {
+            popover.sourceView = controller.view
+            popover.sourceRect = CGRect(x: controller.view.bounds.midX, y: controller.view.bounds.midY, width: 0, height: 0)
+        }
         controller.completionWithItemsHandler = { _, _, _, _ in
             try? FileManager.default.removeItem(at: fileURL)
         }
