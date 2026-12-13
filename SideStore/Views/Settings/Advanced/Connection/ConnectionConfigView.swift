@@ -10,6 +10,7 @@ import SwiftUI
 import Combine
 import Minimuxer
 import Darwin
+import UniformTypeIdentifiers
 
 private typealias SButton = SwiftUI.Button
 
@@ -68,13 +69,25 @@ struct ConnectionConfigView: View {
     @State private var showConfirmDialog = false
     @State private var validationError: String?
     @State private var showValidationErrorAlert = false
+    @State private var showWireGuardConfigImporter = false
+    @State private var wireGuardShareFile: WireGuardShareFile?
+    @State private var wireGuardImportError: String?
+    @State private var showWireGuardImportError = false
 
     var body: some View {
         ZStack {
             List {
                 Section {
                     Toggle("Use External VPN (WireGuard / AmneziaWG)", isOn: $draftUseLocalVPN)
-                    Text("Connect the VPN in the WireGuard or AmneziaVPN app before refreshing. SideStore does not import or control VPN profiles; the active tunnel must route traffic to the paired device.")
+                    Text("Connect the VPN in the WireGuard or AmneziaVPN app before refreshing. SideStore does not control VPN profiles; the active tunnel must route traffic to the paired device.")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                    Button {
+                        showWireGuardConfigImporter = true
+                    } label: {
+                        Label("Add Configuration to WireGuard", systemImage: "square.and.arrow.up")
+                    }
+                    Text("Choose a WireGuard .conf file from Files. iOS will show the share menu; select the official WireGuard app to import it.")
                         .font(.footnote)
                         .foregroundColor(.secondary)
                 } header: {
@@ -248,6 +261,51 @@ struct ConnectionConfigView: View {
             }
         }
         .animation(.easeInOut, value: showConfirmDialog)
+        .fileImporter(
+            isPresented: $showWireGuardConfigImporter,
+            allowedContentTypes: [.data],
+            allowsMultipleSelection: false
+        ) { result in
+            importWireGuardConfiguration(result)
+        }
+        .sheet(item: $wireGuardShareFile) { file in
+            WireGuardConfigShareSheet(fileURL: file.url)
+        }
+        .alert("WireGuard Import", isPresented: $showWireGuardImportError) {
+            SwiftUI.Button("OK", role: .cancel) {}
+        } message: {
+            Text(wireGuardImportError ?? "The configuration could not be opened.")
+        }
+    }
+
+    private func importWireGuardConfiguration(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls):
+            guard let selectedURL = urls.first else { return }
+            let didAccess = selectedURL.startAccessingSecurityScopedResource()
+            defer {
+                if didAccess { selectedURL.stopAccessingSecurityScopedResource() }
+            }
+            guard selectedURL.pathExtension.lowercased() == "conf" else {
+                wireGuardImportError = "Please select a WireGuard .conf configuration file."
+                showWireGuardImportError = true
+                return
+            }
+            let safeName = selectedURL.deletingPathExtension().lastPathComponent
+                .replacingOccurrences(of: "/", with: "-")
+            let destinationURL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("SideStore-\(safeName)-\(UUID().uuidString).conf")
+            do {
+                try FileManager.default.copyItem(at: selectedURL, to: destinationURL)
+                wireGuardShareFile = WireGuardShareFile(url: destinationURL)
+            } catch {
+                wireGuardImportError = error.localizedDescription
+                showWireGuardImportError = true
+            }
+        case .failure(let error):
+            wireGuardImportError = error.localizedDescription
+            showWireGuardImportError = true
+        }
     }
 
     private func isIPv6Address(_ value: String) -> Bool {
@@ -393,4 +451,28 @@ struct ConnectionConfigView: View {
                 }
         }
     }
+}
+
+
+private struct WireGuardShareFile: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
+private struct WireGuardConfigShareSheet: UIViewControllerRepresentable {
+    let fileURL: URL
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        let controller = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
+        if let popover = controller.popoverPresentationController {
+            popover.sourceView = controller.view
+            popover.sourceRect = CGRect(x: controller.view.bounds.midX, y: controller.view.bounds.midY, width: 0, height: 0)
+        }
+        controller.completionWithItemsHandler = { _, _, _, _ in
+            try? FileManager.default.removeItem(at: fileURL)
+        }
+        return controller
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
